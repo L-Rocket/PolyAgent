@@ -120,3 +120,10 @@ The frontend preview port can be set with `FRONTEND_PORT` and the docs port with
 5. Keep service code, SQL migrations, manifests, and tests in their owning repositories. Never commit credentials, local `.env` files, machine-specific configuration, or generated `.agents/skills/` links.
 
 If a task matches an installed skill, load it before working. Skill links are local workspace setup; the bootstrap script creates them from its bundled skills and from an authorized `teamSkills/` checkout when present.
+
+## Local-only addenda
+
+A workspace may keep an unversioned `AGENTS.local.md` next to this file for
+machine-specific notes, including local development accounts. Read it when
+present, but never commit it or copy its contents into this guide or the
+bootstrap repository.
