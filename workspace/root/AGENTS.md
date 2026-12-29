@@ -62,6 +62,20 @@ The frontend owns interaction state and presentation. It talks to the HTTP API f
 
 The API gateway owns the browser-facing authentication boundary. It verifies a user token, derives identity from that token, and translates JSON and SSE to internal calls. It creates durable session records through `session-manager` before starting their live runtime state. If the runtime loses an in-memory session, the gateway can resume it under the same id after checking durable ownership and status. A failed durable create must remain visible as an error. Agent templates and any platform-provided LLM configuration are resolved server-side; browser code must never receive service credentials.
 
+### Roles in the web console
+
+- The `admin` role exists to let the platform operator manage the deployment during development; it is not a product superuser. Administrators and ordinary signed-in users otherwise share the same product experience and the same owner-scoped permissions.
+- Admin-only capabilities are limited to managing accounts (including platform LLM access) and adding or managing the platform LLM provider. Keep these behind the existing admin UI and `/api/admin/*` APIs.
+- Do not use `is_admin` to hide or gate Projects, chats, sessions, agents, API keys, or Sandbox usage and policy. Administrators must see and operate their own projects and sandboxes exactly like ordinary users. Deployment-wide sandbox capacity or operator policy belongs to deployment configuration, not an administrator-only product page.
+
+### Projects in the web console
+
+- Use **Projects** in user-facing navigation and **Project** in the chat picker. A project represents the existing `workspace_id` and can contain multiple chats. Each chat selects its own Agent. Chats in the same project share its files and at most one current sandbox. Keep the `/workspaces` route and existing API identifiers for compatibility.
+- Put the project directory and search in the left column on desktop. Use compact rows with the chat count beside the title, allow titles to wrap to two lines, and expose the full title. Use a project dropdown on narrow screens so the chat list stays accessible without horizontal scrolling.
+- Size the Projects panel to fill the available console height with the same bottom inset as Chat. Keep the directory and project details inside this shared panel, with an internal divider and aligned columns on desktop. Scroll the directory and chat list within the panel so the project header stays visible. Keep the selected project's name, sandbox status, and file save status in a compact detail header. List chats with their title, Agent, last activity, and closed state when available. Label partial chat counts as recent and place the older-chats action directly below the chat list.
+- Use **New project** in the Projects page header. Open the first-chat draft with Agent selection and create the project when the first message is sent. Make **New chat in this project** the primary action in the detail pane and preselect the current project. The global Chat entry can start in either a new or an existing project.
+- Scope desktop project-list scrollbar styling to the list. Use a thin scrollbar, a transparent track, a subdued thumb that gains contrast on hover, and 8 CSS pixels of padding between the project rows and the gutter. Reserve the gutter to keep row widths stable. Preserve native wheel, touchpad, and keyboard scrolling with a visible keyboard focus indicator.
+
 ### Runtime and sessions
 
 The runtime owns the live agent loop and streaming model events, not long-term storage. Each session uses published pi libraries and an OpenAI-compatible endpoint. A completed chat turn is written through to `session-manager`; interrupted or failed turns should not be presented as durable history. Resume must hydrate from the stored transcript without changing the session's established model or persona unexpectedly. Read the runtime's own guide before changing prompt, model, tool, or hydration precedence.
