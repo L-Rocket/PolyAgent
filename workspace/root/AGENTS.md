@@ -34,7 +34,7 @@ The [public architecture guide](https://duke-ece.github.io/managed-agents-docs/a
 
 | Directory or component | Role | First checks |
 | --- | --- | --- |
-| `managed-agents-frontend/` | React web console for login, agent configuration, chat, sessions, and access controls. | Its `AGENTS.md`/README; `npm ci`, `npm run build`. |
+| `managed-agents-frontend/` | React web console for login, agent configuration, chat, sessions, and access controls. | Its README and `AGENTS.md` if present, then `npm ci`, `npm test`, `npm run build`. |
 | `managed-agents-backend/` (access-controlled) | Authenticated HTTP and SSE gateway; resolves agent templates and calls session/runtime services. | Its own `AGENTS.md`; Go build, vet, test. |
 | `session-manager/` | Go gRPC service for durable session records and transcripts, including user ownership. | README; `go build ./...`, `go vet ./...`, `go test ./...`. |
 | `agent-runtime/` | TypeScript gRPC service hosting pi agents and streaming chat; persists completed turns. | README; `npm ci`, `npm run build`, `npm test`. |
@@ -78,7 +78,7 @@ The API gateway owns the browser-facing authentication boundary. It verifies a u
 
 ### Runtime and sessions
 
-The runtime owns the live agent loop and streaming model events, not long-term storage. Each session uses published pi libraries and an OpenAI-compatible endpoint. A completed chat turn is written through to `session-manager`; interrupted or failed turns should not be presented as durable history. Resume must hydrate from the stored transcript without changing the session's established model or persona unexpectedly. Read the runtime's own guide before changing prompt, model, tool, or hydration precedence.
+The runtime owns the live agent loop and streaming model events. Each session uses published pi libraries and an OpenAI-compatible endpoint. With `session-manager` configured, the runtime waits for acknowledgment of the transcript append before sending `done`. If the write cannot be confirmed, the client receives an error and the runtime drops the live session so the next request can hydrate from saved history. Treat streamed partial text as provisional. Check history before retrying an ambiguous failure because a tool may already have run. Preserve the session's established model and prompt precedence on resume.
 
 `session-manager` owns session lifecycle, transcripts, pagination, and permission checks. User-scoped reads and writes are owner-scoped; privileged service paths have separate authentication. An ended session remains readable but cannot accept new turns. Database tables and migrations are maintained by the owning service, and session data should not be accessed directly from the browser. Use the service's Go tests, including its fake storage and gRPC seams, when changing those boundaries.
 
@@ -90,9 +90,25 @@ The runtime owns the live agent loop and streaming model events, not long-term s
 
 - `protos/` is the single source of truth for internal gRPC interfaces. Change a `.proto` and generated `gen/go/` together; never edit generated code by hand. Breaking changes use a new protocol package according to that repository's policy.
 - Go consumers pin released proto tags. `agent-runtime` keeps vendored proto files and refreshes them through its documented `npm run sync-proto` command after a release. Do not import neighboring checkouts directly.
-- Chat stream events cross runtime gRPC, gateway SSE, and frontend rendering. Keep event names and payloads aligned across those owners.
+- Chat stream events cross runtime gRPC and gateway SSE to Web, SDK, and CLI. Keep event names and payloads aligned. Run the shared SSE fixture when changing event framing, tool results, completion, or error handling.
 - Session records and transcripts belong to `session-manager`; runtime memory is a recreatable live cache. Completed turns are written through. A missing live session can be resumed from durable history subject to ownership and status checks.
 - Database migrations live with the owning service. Multiple repositories use one database project, so migration filenames use timestamped versions rather than short counters.
+
+## Development checks and handoff
+
+Run the owning repository's checks first. The frontend uses Node.js 22 and runs `npm ci`, `npm test`, and `npm run build` in CI. Its unit tests use local fixtures.
+
+For changes that cross the chat stack, run these commands from `polyagent-deploy/` with the sibling service checkouts available. Install npm dependencies in the frontend, SDK, and runtime first.
+
+| Command | What it verifies |
+| --- | --- |
+| `make verify` | Runs the frontend tests and build, the shared SSE sample through Web, SDK, and CLI, and the runtime, gateway, session, and in-memory sandbox suites. These fixtures run locally without cloud credentials. |
+| `make verify-browser` | Uses Playwright Chromium and the frontend's built-in preview to send a chat and reload its history at desktop and phone widths. |
+| `make versions` | Reports workspace and pinned source revisions, protocol pins, and the running Compose image IDs and config file paths when available. |
+
+For live deployment verification, follow the deployment README. Record the source or image revisions, commands, and what the tests exercised in the handoff. Identify preview, simulated service, and live checks by name so the next agent can reproduce them.
+
+For chat changes, start in the frontend's `src/lib/chat-stream.ts` for SSE decoding and `src/pages/chat/transcript-window.ts` for history pagination. The runtime builds persisted turns in `src/turn-transcript.ts` and handles the write and completion event in `src/server.ts`.
 
 ## Root-level convenience commands
 
@@ -124,6 +140,6 @@ If a task matches an installed skill, load it before working. Skill links are lo
 ## Local-only addenda
 
 A workspace may keep an unversioned `AGENTS.local.md` next to this file for
-machine-specific notes, including local development accounts. Read it when
-present, but never commit it or copy its contents into this guide or the
-bootstrap repository.
+machine-specific notes, including local development accounts. Consult it
+locally when needed. Keep credentials out of tool output, handoffs, tracked
+files, and the bootstrap repository.
