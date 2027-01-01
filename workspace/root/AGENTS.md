@@ -45,7 +45,7 @@ The [public architecture guide](https://duke-ece.github.io/managed-agents-docs/a
 | `managed-agents-sdk/` | TypeScript application SDK. | Its README and package scripts. |
 | `managed-agents-sdk-example/` | Example application using the SDK. | Its README and package scripts. |
 | `managed-agents-docs/` | VitePress developer, architecture, service, and operations guides. | `npm ci`, `npm run docs:build`. |
-| `managed-agents-design/` | Cross-repository requirements, decisions, and delivery records. | Relevant `requirements/<id>/` directory. |
+| `managed-agents-design/` | Cross-repository requirements, lightweight issues, decisions, and delivery records. | Relevant `requirements/<id>/` directory or `issues/` queue. |
 | `standards/` | Shared engineering conventions and service templates. | Read before changing a service's structure. |
 | `pi/` | Upstream agent-harness reference checkout; platform builds consume published packages pinned in `agent-runtime`. | Read `pi/AGENTS.md`; do not run its full build or test outside its documented workflow. |
 | `CubeSandbox/` | Upstream reference source for the CubeSandbox integration; independent of PolyAgent releases. | Read its `AGENTS.md` before changing or building it. |
@@ -130,10 +130,11 @@ The frontend preview port can be set with `FRONTEND_PORT` and the docs port with
 ## Change and documentation workflow
 
 1. Read the target repository's `AGENTS.md`, README, and relevant code. Use its own build and test commands. This workspace map is an orientation, not a replacement for current repository instructions.
-2. For work spanning repositories, find or create one requirement in `managed-agents-design/requirements/`. Keep its design, decision log, and delivery record together. Implement and verify each repository independently.
-3. For interface changes, update `protos/` first, release the contract, then bump each consumer. Record the version and verification in the requirement's delivery record.
-4. Review `managed-agents-docs/` whenever user workflows, API contracts, setup, operations, or rollout status changes. Build the docs site after editing it. Distinguish an implemented feature from a pilot or proposed design.
-5. Keep service code, SQL migrations, manifests, and tests in their owning repositories. Never commit credentials, local `.env` files, machine-specific configuration, or generated `.agents/skills/` links.
+2. For a bug report, regression, or small actionable follow-up, search and update `managed-agents-design/issues/open/` first. Create a lightweight issue from `managed-agents-design/issues/template.md` when it is new, follow the workflow in `managed-agents-design/issues/README.md`, and move the file to `issues/resolved/` only after verification. Use `managed-agents-design/requirements/` for formal cross-repository design, contracts, accepted decisions, and delivery records; link an issue to its requirement when they overlap.
+3. For implementation, follow the owning repository's instructions and keep each repository's code, migrations, tests, and verification independent. Record commits, tests, and remaining limitations in the requirement or issue record.
+4. For interface changes, update `protos/` first, release the contract, then bump each consumer. Record the version and verification in the requirement's delivery record.
+5. Review `managed-agents-docs/` whenever user workflows, API contracts, setup, operations, or rollout status changes. Build the docs site after editing it. Distinguish an implemented feature from a pilot or proposed design.
+6. Keep service code, SQL migrations, manifests, and tests in their owning repositories. Never commit credentials, local `.env` files, machine-specific configuration, or generated `.agents/skills/` links.
 
 If a task matches an installed skill, load it before working. Skill links are local workspace setup; the bootstrap script creates them from its bundled skills and from an authorized `teamSkills/` checkout when present.
 
